@@ -1,17 +1,12 @@
 #include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <cstdio>
-#include <imgui.h>
-#include <imgui_impl_glfw.h>
-#include <imgui_impl_opengl3.h>
-#include <implot.h>
 
 #include "networktables/Topic.h"
 #include "src/networking-server.hpp"
+#include "src/networking-values.hpp"
 #include "src/recording-manager.hpp"
-#include <stb_image.h>
-
-#include <GLFW/glfw3.h>
 
 #include <frc/geometry/Pose2d.h>
 #include <networktables/DoubleArrayTopic.h>
@@ -31,8 +26,7 @@
 
 #include "src/constants.hpp"
 #include "src/dashboard.hpp"
-#include "src/primitives.hpp"
-#include "wpi/json_fwd.h"
+#include "src/renderer.hpp"
 
 Dashboard::Dashboard(const DashboardCreateInfo& createInfo) : createInfo(createInfo)
 {
@@ -54,56 +48,23 @@ void Dashboard::init()
 
     recordingManager = std::make_shared<RecordingManager>("output.jsonl");
 
-    if (!glfwInit())
-    {
-        throw std::runtime_error("Failed to init glfw");
-    }
+    renderer = std::make_shared<Renderer>();
 
-    GLFWmonitor* monitor    = glfwGetPrimaryMonitor();
-    const GLFWvidmode* mode = glfwGetVideoMode(monitor);
-
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 2);
-    glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE); // 3.2+ only
-    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);           // Required on macOS
-
-    window = glfwCreateWindow(mode->width, mode->height, "Fullscreen Window", monitor, NULL);
-    if (!window)
-    {
-        glfwTerminate();
-        throw std::runtime_error("Failed to create window");
-    }
-
-    glfwMakeContextCurrent(window);
-    glfwSwapInterval(1);
-
-    IMGUI_CHECKVERSION();
-    ImGui::CreateContext();
-    ImPlot::CreateContext();
-    ImGui_ImplGlfw_InitForOpenGL(window, true);
-    ImGui_ImplOpenGL3_Init("#version 150 core");
-
-    ImGui::StyleColorsDark();
-
-    int my_image_width  = 0;
-    int my_image_height = 0;
-    fieldImg            = LoadTextureFromFile("field26.png", &my_image_width, &my_image_height);
+    fieldImg = renderer->loadImage("field26.png");
 
     std::chrono::duration<double, std::milli> currentTime(nt::Now());
 
     startTime = std::chrono::duration_cast<std::chrono::milliseconds>(currentTime);
 
-    baseImGuiStyle = ImGui::GetStyle();
-
     loadConfigFile();
+
+    fieldRenderTarget = renderer->createRenderTarget(400, 400);
 }
 
 void Dashboard::mainLoop()
 {
-    while (!glfwWindowShouldClose(window))
+    while (!renderer->shouldClose())
     {
-        glfwPollEvents();
-
         Values values = networkingServer->getValues();
 
         SetValues setValues{};
@@ -127,22 +88,13 @@ void Dashboard::mainLoop()
 
 void Dashboard::render(const Values& values)
 {
-    ImGui_ImplOpenGL3_NewFrame();
-    ImGui_ImplGlfw_NewFrame();
-    ImGui::NewFrame();
+    renderer->beginDrawing();
+
+    renderer->clearBackground();
 
     drawWindows(values);
 
-    ImGui::Render();
-
-    int display_w, display_h;
-    glfwGetFramebufferSize(window, &display_w, &display_h);
-    glViewport(0, 0, display_w, display_h);
-    glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT);
-
-    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
-    glfwSwapBuffers(window);
+    renderer->endDrawing();
 }
 
 void Dashboard::drawWindows(const Values& values)
@@ -155,44 +107,59 @@ void Dashboard::drawWindows(const Values& values)
     drawRecordingWindow(values);
     drawCustomViewerWindow(values);
     drawConfigWindow();
+
+    renderer->beginRenderTarget(fieldRenderTarget);
+    renderer->begin3dMode(fieldRenderTarget);
+
+    renderer->clearBackground(COL32(255, 255, 255, 255));
+    renderer->drawCube({3.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}, COL32(0, 0, 0, 255));
+    renderer->drawSphere({3.0f, 1.0f, 0.0f}, 1.0f, COL32(0, 0, 0, 255));
+    renderer->drawSphereWires({3.0f, 1.0f, 0.0f}, 1.0f, 16, 16, COL32(255, 0, 0, 255));
+
+    renderer->end3dMode();
+    renderer->endRenderTarget();
+
+    renderer->beginWindow("Field");
+
+    renderer->drawRenderTarget(fieldRenderTarget);
+
+    renderer->endWindow();
 }
 
 void Dashboard::drawTelemetryWindow(const Values& values)
 {
-    ImGui::Begin("Telemetry Data");
+    renderer->beginWindow("Telemetry Data");
 
-    ImGui::Text("X Position:    %.3f", (float) values.robotPose.X());
-    ImGui::Text("Y Position:    %.3f", (float) values.robotPose.Y());
+    renderer->drawText("X Position:    %.3f", (float) values.robotPose.X());
+    renderer->drawText("Y Position:    %.3f", (float) values.robotPose.Y());
 
-    ImGui::Separator();
+    renderer->drawSeparator();
 
-    ImGui::Text("DX Value:      %.3f", (float) values.robotTargetVelocity.X());
-    ImGui::Text("DY Value:      %.3f", (float) values.robotTargetVelocity.Y());
-    ImGui::Text("Omega Value:   %.3f", (float) values.robotTargetVelocity.Rotation().Radians());
+    renderer->drawText("DX Value:      %.3f", (float) values.robotTargetVelocity.X());
+    renderer->drawText("DY Value:      %.3f", (float) values.robotTargetVelocity.Y());
+    renderer->drawText("Omega Value:   %.3f", (float) values.robotTargetVelocity.Rotation().Radians());
 
-    ImGui::Separator();
+    renderer->drawSeparator();
 
-    ImGui::Text("Heading Value: %.3f", (float) values.robotPose.Rotation().Degrees());
+    renderer->drawText("Heading Value: %.3f", (float) values.robotPose.Rotation().Degrees());
 
-    ImDrawList* drawList = ImGui::GetWindowDrawList();
+    Vec2 topLeft = renderer->getTopLeft();
 
-    ImVec2 topLeft = ImGui::GetCursorScreenPos();
+    renderer->reserveSpace({Consts::fieldW * fieldScaleFactor, Consts::fieldH * fieldScaleFactor + Consts::robotH * fieldScaleFactor});
 
-    ImGui::Dummy({Consts::fieldW * fieldScaleFactor, Consts::fieldH * fieldScaleFactor + Consts::robotH * fieldScaleFactor});
+    renderer->drawImage(fieldImg,
+                        {topLeft.x, topLeft.y + Consts::robotH * fieldScaleFactor / 2},
+                        {topLeft.x + Consts::fieldW * fieldScaleFactor,
+                         topLeft.y + Consts::fieldH * fieldScaleFactor + Consts::robotH * fieldScaleFactor / 2},
+                        {(float) 90 / 3508, (float) 90 / 1814},
+                        {1 - (float) 90 / 3508, 1 - (float) 90 / 1814});
 
-    drawList->AddImage((void*) (intptr_t) fieldImg,
-                       {topLeft.x, topLeft.y + Consts::robotH * fieldScaleFactor / 2},
-                       {topLeft.x + Consts::fieldW * fieldScaleFactor,
-                        topLeft.y + Consts::fieldH * fieldScaleFactor + Consts::robotH * fieldScaleFactor / 2},
-                       {(float) 90 / 3508, (float) 90 / 1814},
-                       {1 - (float) 90 / 3508, 1 - (float) 90 / 1814});
-
-    drawRotatedRect(drawList,
-                    {topLeft.x + (float) values.robotPose.X() * fieldScaleFactor,
-                     topLeft.y + Consts::fieldH * fieldScaleFactor - (float) values.robotPose.Y() * fieldScaleFactor + Consts::robotH * fieldScaleFactor / 2},
-                    {Consts::robotH * fieldScaleFactor, Consts::robotW * fieldScaleFactor},
-                    -(float) values.robotPose.Rotation().Degrees(),
-                    IM_COL32(100, 125, 200, 255));
+    renderer->drawRotatedRect(
+        {topLeft.x + (float) values.robotPose.X() * fieldScaleFactor,
+         topLeft.y + Consts::fieldH * fieldScaleFactor - (float) values.robotPose.Y() * fieldScaleFactor + Consts::robotH * fieldScaleFactor / 2},
+        {Consts::robotH * fieldScaleFactor, Consts::robotW * fieldScaleFactor},
+        -(float) values.robotPose.Rotation().Degrees(),
+        COL32(100, 125, 200, 255));
 
     for (const auto& customFieldSub : customFieldSubs)
     {
@@ -202,17 +169,17 @@ void Dashboard::drawTelemetryWindow(const Values& values)
         {
             if (data.GetDoubleArray().size() == 3)
             {
-                drawRotatedRect(drawList,
-                                {topLeft.x + (float) data.GetDoubleArray()[0] * fieldScaleFactor,
-                                 topLeft.y + Consts::fieldH * fieldScaleFactor - (float) data.GetDoubleArray()[1] * fieldScaleFactor + Consts::robotH * fieldScaleFactor / 2},
-                                {Consts::robotH * fieldScaleFactor, Consts::robotW * fieldScaleFactor},
-                                -(float) data.GetDoubleArray()[2],
-                                IM_COL32(255, 125, 200, 255));
+                renderer->drawRotatedRect(
+                    {topLeft.x + (float) data.GetDoubleArray()[0] * fieldScaleFactor,
+                     topLeft.y + Consts::fieldH * fieldScaleFactor - (float) data.GetDoubleArray()[1] * fieldScaleFactor + Consts::robotH * fieldScaleFactor / 2},
+                    {Consts::robotH * fieldScaleFactor, Consts::robotW * fieldScaleFactor},
+                    -(float) data.GetDoubleArray()[2],
+                    COL32(255, 125, 200, 255));
             }
         }
     }
 
-    std::vector<ImVec2> trajPointsToDraw;
+    std::vector<Vec2> trajPointsToDraw;
     trajPointsToDraw.resize(values.robotTraj.size());
 
     for (int i = 0; i < values.robotTraj.size(); i++)
@@ -221,17 +188,15 @@ void Dashboard::drawTelemetryWindow(const Values& values)
                                topLeft.y + Consts::fieldH * fieldScaleFactor - (float) values.robotTraj[i].Y() * fieldScaleFactor};
     }
 
-    drawList->AddPolyline(
+    renderer->drawPolyLine(
         trajPointsToDraw.data(),
         trajPointsToDraw.size(),
-        IM_COL32(0, 0, 255, 255),
-        ImDrawFlags_None,
-        2.0f);
+        COL32(0, 0, 255, 255));
 
     if (showHistory)
     {
 
-        std::vector<ImVec2> historyPoints;
+        std::vector<Vec2> historyPoints;
         historyPoints.resize(poseHistory.pose.size());
 
         for (int i = 0; i < poseHistory.pose.size(); i++)
@@ -242,13 +207,12 @@ void Dashboard::drawTelemetryWindow(const Values& values)
 
         int numPoints = std::min<int>(historyPoints.size(), Consts::numHistoryPointsShown);
 
-        drawList->AddPolyline(historyPoints.data() + historyPoints.size() - numPoints,
-                              numPoints,
-                              IM_COL32(0, 255, 0, 255),
-                              2.0f);
+        renderer->drawPolyLine(historyPoints.data() + historyPoints.size() - numPoints,
+                               numPoints,
+                               COL32(0, 255, 0, 255));
     }
 
-    drawCheckBox("Append History", appendHistory);
+    renderer->drawCheckBox("Append History", appendHistory);
 
     if (appendHistory)
     {
@@ -260,13 +224,13 @@ void Dashboard::drawTelemetryWindow(const Values& values)
         }
     }
 
-    drawCheckBox("Show History", showHistory);
-    if (ImGui::Button("Clear History"))
+    renderer->drawCheckBox("Show History", showHistory);
+    if (renderer->drawButton("Clear History"))
     {
         poseHistory.clear();
     }
 
-    ImGui::Separator();
+    renderer->drawSeparator();
     std::vector<nt::Topic> fieldTopics = networkingServer->getFieldTable()->GetTopics();
     std::vector<std::string> fieldTopicKeys;
     fieldTopicKeys.reserve(fieldTopics.size());
@@ -283,23 +247,23 @@ void Dashboard::drawTelemetryWindow(const Values& values)
         fieldTopicKeys.push_back(name);
     }
 
-    drawSearch(fieldTopicKeys,
-               "Search for objects to add to field",
-               fieldSearchBuffer,
-               IM_ARRAYSIZE(fieldSearchBuffer),
-               [this](std::string option) mutable
-               { customFieldSubs.push_back(networkingServer->addFieldCustomSub(option)); });
+    renderer->drawSearch(fieldTopicKeys,
+                         "Search for objects to add to field",
+                         fieldSearchBuffer,
+                         sizeof(fieldSearchBuffer) / sizeof(fieldSearchBuffer[0]),
+                         [this](std::string option) mutable
+                         { customFieldSubs.push_back(networkingServer->addFieldCustomSub(option)); });
 
-    ImGui::Separator();
+    renderer->drawSeparator();
 
-    drawCompass(drawList, "Heading:", -(float) values.robotPose.Rotation().Degrees() * Consts::PI / 180, 200 * config.guiScale);
+    renderer->drawCompass("Heading:", -(float) values.robotPose.Rotation().Degrees() * Consts::PI / 180, 200 * config.guiScale);
 
-    ImGui::End();
+    renderer->endWindow();
 }
 
 void Dashboard::drawAutosWindow(const Values& values)
 {
-    ImGui::Begin("Autos");
+    renderer->beginWindow("Autos");
 
     if (current_item_idx >= static_cast<int>(values.autoList.size()))
     {
@@ -317,146 +281,144 @@ void Dashboard::drawAutosWindow(const Values& values)
         combo_preview_value = "";
     }
 
-    if (ImGui::BeginCombo("Autos", combo_preview_value.c_str()))
+    if (renderer->beginDropDown("Autos", combo_preview_value.c_str()))
     {
         for (int n = 0; n < values.autoList.size(); n++)
         {
             const bool is_selected = (current_item_idx == n);
 
-            if (ImGui::Selectable(values.autoList[n].c_str(), is_selected))
+            if (renderer->drawSelectable(values.autoList[n].c_str(), is_selected))
             {
                 current_item_idx = n;
             }
 
             if (is_selected)
             {
-                ImGui::SetItemDefaultFocus();
+                renderer->setItemDefaultFocus();
                 selectedAuto = values.autoList[n];
             }
         }
-        ImGui::EndCombo();
+        renderer->endDropDown();
     }
 
-    ImGui::End();
+    renderer->endWindow();
 }
 
 void Dashboard::drawMiscWindow(const Values& values)
 {
-    ImGui::Begin("Misc");
+    renderer->beginWindow("Misc");
 
-    ImGui::BeginDisabled(true);
+    renderer->beginDisabled(true);
 
     if (values.v < 12)
     {
-        ImGui::PushStyleColor(ImGuiCol_SliderGrab, IM_COL32(255, 0, 0, 255));
+        renderer->pushStyleColor(StyleColors::SliderGrab, COL32(255, 0, 0, 255));
     }
     else if (values.v < 12.4)
     {
-        ImGui::PushStyleColor(ImGuiCol_SliderGrab, IM_COL32(255, 255, 0, 255));
+        renderer->pushStyleColor(StyleColors::SliderGrab, COL32(255, 255, 0, 255));
     }
     else
     {
-        ImGui::PushStyleColor(ImGuiCol_SliderGrab, IM_COL32(0, 255, 0, 255));
+        renderer->pushStyleColor(StyleColors::SliderGrab, COL32(0, 255, 0, 255));
     }
 
     float vFloat = values.v;
 
-    ImGui::SliderFloat("Voltage", &vFloat, 0, 14, "%.3f");
+    renderer->drawSliderF("Voltage", &vFloat, 0, 14, "%.3f");
 
-    ImGui::EndDisabled();
+    renderer->endDisabled();
 
-    ImGui::Separator();
+    renderer->drawSeparator();
 
-    ImGui::InputDouble("KP", &kp, 0.001f, 1.0f, "%.4f");
-    ImGui::InputDouble("KI", &ki, 0.001f, 1.0f, "%.4f");
-    ImGui::InputDouble("KD", &kd, 0.001f, 1.0f, "%.4f");
+    renderer->drawInputF("KP", &kp, 0.001f, 1.0f, "%.4f");
+    renderer->drawInputF("KI", &ki, 0.001f, 1.0f, "%.4f");
+    renderer->drawInputF("KD", &kd, 0.001f, 1.0f, "%.4f");
 
-    ImGui::Separator();
+    renderer->drawSeparator();
 
-    ImGui::Text("NetworkTables Status: %s", networkingServer->isConnected() ? "Connected" : "Disconnected");
+    renderer->drawText("NetworkTables Status: %s", networkingServer->isConnected() ? "Connected" : "Disconnected");
 
-    ImGui::PopStyleColor();
+    renderer->popStyleColor();
 
-    ImGui::End();
+    renderer->endWindow();
 }
 
 void Dashboard::drawMechanismsWindow(const Values& values)
 {
-    ImGui::Begin("Mechanisms State");
+    renderer->beginWindow("Mechanisms State");
 
-    ImGui::Text("Intake Lift Pos:          %.3f", values.intakeLiftPos);
-    ImGui::Text("Intake Lift Target Pos:   %.3f", values.intakeLiftTargetPos);
+    renderer->drawText("Intake Lift Pos:          %.3f", values.intakeLiftPos);
+    renderer->drawText("Intake Lift Target Pos:   %.3f", values.intakeLiftTargetPos);
 
-    ImGui::Separator();
+    renderer->drawSeparator();
 
-    ImGui::Text("Intake Feed Power:        %.3f", values.intakeFeedPower);
+    renderer->drawText("Intake Feed Power:        %.3f", values.intakeFeedPower);
 
-    ImGui::Separator();
+    renderer->drawSeparator();
 
-    ImGui::Text("Feed Power:               %.3f", values.feedPower);
+    renderer->drawText("Feed Power:               %.3f", values.feedPower);
 
-    ImGui::Separator();
+    renderer->drawSeparator();
 
-    ImGui::Text("Kicker Power:             %.3f", values.kickerPower);
+    renderer->drawText("Kicker Power:             %.3f", values.kickerPower);
 
-    ImGui::Text("Shooter Left RPM:         %.3f", values.shooterLeftRPM);
-    ImGui::Text("Shooter Left Target RPM:  %.3f", values.shooterLeftTargetRPM);
-    ImGui::Text("Shooter Right RPM:        %.3f", values.shooterRightRPM);
-    ImGui::Text("Shooter Right Target RPM: %.3f", values.shooterRightTargetRPM);
+    renderer->drawText("Shooter Left RPM:         %.3f", values.shooterLeftRPM);
+    renderer->drawText("Shooter Left Target RPM:  %.3f", values.shooterLeftTargetRPM);
+    renderer->drawText("Shooter Right RPM:        %.3f", values.shooterRightRPM);
+    renderer->drawText("Shooter Right Target RPM: %.3f", values.shooterRightTargetRPM);
 
-    ImGui::End();
+    renderer->endWindow();
 }
 
 void Dashboard::drawPlotsWindow(const Values& values)
 {
-    ImGui::Begin("Plots");
+    renderer->beginWindow("Plots");
 
-    float plotHeight = ImPlot::GetStyle().PlotDefaultSize.y * config.guiScale;
+    float plotHeight = Consts::plotDefualtHeight * config.guiScale;
 
-    std::cout << config.guiScale << " " << plotHeight << " " << ImPlot::GetStyle().PlotDefaultSize.y << std::endl;
+    Vec2 plotSize{-1, plotHeight};
 
-    ImVec2 plotSize{-1, plotHeight};
-
-    if (ImPlot::BeginPlot("DX", plotSize))
+    if (renderer->beginPlot("DX", plotSize))
     {
-        ImPlot::SetupAxis(ImAxis_X1, "Time", ImPlotAxisFlags_AutoFit);
-        ImPlot::SetupAxis(ImAxis_Y1, "Meters/Second", ImPlotAxisFlags_AutoFit);
+        renderer->setupPlotAxis(PlotAxes::X1, "Time", PlotAxisFlags::AutoFit);
+        renderer->setupPlotAxis(PlotAxes::Y1, "Meters/Second", PlotAxisFlags::AutoFit);
 
-        ImPlot::PlotLine("DX", autoData.times.data(), autoData.dx.data(), autoData.dx.size());
+        renderer->plotLine("DX", autoData.times.data(), autoData.dx.data(), autoData.dx.size());
 
-        ImPlot::PlotLine("Target DX", autoData.times.data(), autoData.dxTarget.data(), autoData.dxTarget.size());
-        ImPlot::EndPlot();
+        renderer->plotLine("Target DX", autoData.times.data(), autoData.dxTarget.data(), autoData.dxTarget.size());
+        renderer->endPlot();
     }
 
-    if (ImPlot::BeginPlot("DY", plotSize))
+    if (renderer->beginPlot("DY", plotSize))
     {
-        ImPlot::SetupAxis(ImAxis_X1, "Time", ImPlotAxisFlags_AutoFit);
-        ImPlot::SetupAxis(ImAxis_Y1, "Meters/Second", ImPlotAxisFlags_AutoFit);
+        renderer->setupPlotAxis(PlotAxes::X1, "Time", PlotAxisFlags::AutoFit);
+        renderer->setupPlotAxis(PlotAxes::Y1, "Meters/Second", PlotAxisFlags::AutoFit);
 
-        ImPlot::PlotLine("DY", autoData.times.data(), autoData.dy.data(), autoData.dy.size());
+        renderer->plotLine("DY", autoData.times.data(), autoData.dy.data(), autoData.dy.size());
 
-        ImPlot::PlotLine("Target DY", autoData.times.data(), autoData.dyTarget.data(), autoData.dyTarget.size());
-        ImPlot::EndPlot();
+        renderer->plotLine("Target DY", autoData.times.data(), autoData.dyTarget.data(), autoData.dyTarget.size());
+        renderer->endPlot();
     }
 
-    if (ImPlot::BeginPlot("Angular Velocity", plotSize))
+    if (renderer->beginPlot("Angular Velocity", plotSize))
     {
-        ImPlot::SetupAxis(ImAxis_X1, "Time", ImPlotAxisFlags_AutoFit);
-        ImPlot::SetupAxis(ImAxis_Y1, "Degs/Second", ImPlotAxisFlags_AutoFit);
+        renderer->setupPlotAxis(PlotAxes::X1, "Time", PlotAxisFlags::AutoFit);
+        renderer->setupPlotAxis(PlotAxes::Y1, "Degs/Second", PlotAxisFlags::AutoFit);
 
-        ImPlot::PlotLine("Angular Velocity", autoData.times.data(), autoData.omega.data(), autoData.omegaTarget.size());
+        renderer->plotLine("Angular Velocity", autoData.times.data(), autoData.omega.data(), autoData.omegaTarget.size());
 
-        ImPlot::PlotLine("Target Angular Velocity", autoData.times.data(), autoData.omegaTarget.data(), autoData.omegaTarget.size());
-        ImPlot::EndPlot();
+        renderer->plotLine("Target Angular Velocity", autoData.times.data(), autoData.omegaTarget.data(), autoData.omegaTarget.size());
+        renderer->endPlot();
     }
 
-    ImGui::Separator();
+    renderer->drawSeparator();
 
     int customPlotIdx = 0;
 
     for (auto& customPlot : customPlotInfo)
     {
-        ImGui::PushID(customPlotIdx);
+        renderer->pushId(customPlotIdx);
 
         std::string name = networkingServer->getCustomSubName(customPlot.subId);
 
@@ -465,22 +427,22 @@ void Dashboard::drawPlotsWindow(const Values& values)
             name.erase(0, Consts::datatablePrefix.length());
         }
 
-        if (ImPlot::BeginPlot(name.c_str(), plotSize))
+        if (renderer->beginPlot(name.c_str(), plotSize))
         {
-            ImPlot::SetupAxis(ImAxis_X1, "Time", ImPlotAxisFlags_AutoFit);
-            ImPlot::SetupAxis(ImAxis_Y1, name.c_str(), ImPlotAxisFlags_AutoFit);
+            renderer->setupPlotAxis(PlotAxes::X1, "Time", PlotAxisFlags::AutoFit);
+            renderer->setupPlotAxis(PlotAxes::Y1, name.c_str(), PlotAxisFlags::AutoFit);
 
-            ImPlot::PlotLine(name.c_str(), customPlot.times.data(), customPlot.data.data(), customPlot.data.size());
+            renderer->plotLine(name.c_str(), customPlot.times.data(), customPlot.data.data(), customPlot.data.size());
 
-            ImPlot::EndPlot();
+            renderer->endPlot();
         }
 
-        ImGui::PopID();
+        renderer->popId();
 
         customPlotIdx++;
     }
 
-    if (ImGui::Button("Clear Graphs"))
+    if (renderer->drawButton("Clear Graphs"))
     {
         autoData.clear();
         for (auto& customPlot : customPlotInfo)
@@ -488,7 +450,7 @@ void Dashboard::drawPlotsWindow(const Values& values)
             customPlot.clear();
         }
     }
-    drawCheckBox("Appending Custom Plots", appendingCustomPlots);
+    renderer->drawCheckBox("Appending Custom Plots", appendingCustomPlots);
 
     if (appendingCustomPlots)
     {
@@ -498,7 +460,7 @@ void Dashboard::drawPlotsWindow(const Values& values)
         }
     }
 
-    ImGui::Separator();
+    renderer->drawSeparator();
     std::vector<nt::Topic> plotTopics = networkingServer->getTable()->GetTopics();
     std::vector<std::string> plotTopicKeys;
     plotTopicKeys.reserve(plotTopics.size());
@@ -515,31 +477,31 @@ void Dashboard::drawPlotsWindow(const Values& values)
         plotTopicKeys.push_back(name);
     }
 
-    drawSearch(plotTopicKeys,
-               "Search for values to plot",
-               plotSearchBuffer,
-               IM_ARRAYSIZE(plotSearchBuffer),
-               [this](std::string option) mutable
-               { customPlotInfo.push_back({{}, {}, networkingServer->addCustomSub(option)}); });
+    renderer->drawSearch(plotTopicKeys,
+                         "Search for values to plot",
+                         plotSearchBuffer,
+                         sizeof(plotSearchBuffer) / sizeof(plotSearchBuffer[0]),
+                         [this](std::string option) mutable
+                         { customPlotInfo.push_back({{}, {}, networkingServer->addCustomSub(option)}); });
 
-    ImGui::End();
+    renderer->endWindow();
 }
 
 void Dashboard::drawRecordingWindow(const Values& values)
 {
-    ImGui::Begin("Recording");
-    drawCheckBox("Is Recording", recording);
+    renderer->beginWindow("Recording");
+    renderer->drawCheckBox("Is Recording", recording);
 
-    if (ImGui::Button("Clear recording"))
+    if (renderer->drawButton("Clear recording"))
     {
         recordingManager->clearFile();
     }
 
-    ImGui::Separator();
+    renderer->drawSeparator();
 
-    ImGui::Text("Output Filename:");
+    renderer->drawText("Output Filename:");
 
-    if (ImGui::InputTextWithHint("##SearchBar", "Type to set file name", fileNameBuffer, IM_ARRAYSIZE(fileNameBuffer)))
+    if (renderer->inputText("Type to set file name", fileNameBuffer, sizeof(fileNameBuffer) / sizeof(fileNameBuffer[0])))
     {
         recordingManager->setFilePath(fileNameBuffer);
     }
@@ -559,14 +521,14 @@ void Dashboard::drawRecordingWindow(const Values& values)
         recordingTopicKeys.push_back(name);
     }
 
-    drawSearch(recordingTopicKeys,
-               "Search for values to record",
-               recordingSearchBuffer,
-               IM_ARRAYSIZE(recordingSearchBuffer),
-               [this](std::string option) mutable
-               { customRecordingSubs.push_back(networkingServer->addCustomSub(option)); });
+    renderer->drawSearch(recordingTopicKeys,
+                         "Search for values to record",
+                         recordingSearchBuffer,
+                         sizeof(recordingSearchBuffer) / sizeof(recordingSearchBuffer[0]),
+                         [this](std::string option) mutable
+                         { customRecordingSubs.push_back(networkingServer->addCustomSub(option)); });
 
-    ImGui::End();
+    renderer->endWindow();
 
     if (recording)
     {
@@ -601,16 +563,16 @@ void Dashboard::drawCustomViewerWindow(const Values& values)
         topicKeys.push_back(name);
     }
 
-    ImGui::Begin("Custom Viewer");
+    renderer->beginWindow("Custom Viewer");
 
-    drawSearch(topicKeys,
-               "Search for values to view",
-               searchBuffer,
-               IM_ARRAYSIZE(searchBuffer),
-               [this](std::string option) mutable
-               { customSubs.push_back(networkingServer->addCustomSub(option)); });
+    renderer->drawSearch(topicKeys,
+                         "Search for values to view",
+                         searchBuffer,
+                         sizeof(searchBuffer) / sizeof(searchBuffer[0]),
+                         [this](std::string option) mutable
+                         { customSubs.push_back(networkingServer->addCustomSub(option)); });
 
-    ImGui::Separator();
+    renderer->drawSeparator();
 
     for (const auto& customSub : customSubs)
     {
@@ -621,67 +583,41 @@ void Dashboard::drawCustomViewerWindow(const Values& values)
             name.erase(0, Consts::datatablePrefix.length());
         }
 
-        displayGeneric(name, networkingServer->getCustomSub(customSub));
+        renderer->drawGeneric(name, networkingServer->getCustomSub(customSub));
     }
 
-    ImGui::End();
+    renderer->endWindow();
 }
 
 void Dashboard::drawConfigWindow()
 {
-    ImGui::Begin("Config");
+    renderer->beginWindow("Config");
 
-    if (ImGui::InputFloat("GUI Scale", &config.guiScale, 0.01, 0.1))
+    if (renderer->drawInputF("GUI Scale", &config.guiScale, 0.01, 0.1))
     {
         config.guiScale = std::min(Consts::maxGuiScale, std::max(Consts::minGuiScale, config.guiScale));
 
         pendingGuiChange = true;
     }
 
-    if (ImGui::Button("Save Config To File"))
+    if (renderer->drawButton("Save Config To File"))
     {
         saveConfigFile();
     }
 
-    ImGui::End();
+    renderer->endWindow();
 }
 
 void Dashboard::cleanUp()
 {
-    ImGui_ImplOpenGL3_Shutdown();
-    ImGui_ImplGlfw_Shutdown();
-    ImPlot::DestroyContext();
-    ImGui::DestroyContext();
-    glfwDestroyWindow(window);
-    glfwTerminate();
 }
 
 void Dashboard::applyPendingGuiChange()
 {
     if (pendingGuiChange)
     {
-        ImGuiIO& io        = ImGui::GetIO();
-        float scale_factor = config.guiScale;
-
-        fieldScaleFactor = Consts::defaultFieldScaleValue * scale_factor;
-
-        io.Fonts->Clear();
-
-        ImFontConfig config;
-        config.OversampleH = 4;
-        config.OversampleV = 4;
-
-        float base_font_size = 14.0f;
-        io.Fonts->AddFontFromFileTTF(std::string(Consts::fontPath).c_str(), base_font_size * scale_factor, &config);
-
-        ImGui_ImplOpenGL3_DestroyDeviceObjects();
-
-        io.Fonts->Build();
-
-        ImGui_ImplOpenGL3_CreateDeviceObjects();
-
-        ImGui::GetStyle() = baseImGuiStyle;
-        ImGui::GetStyle().ScaleAllSizes(scale_factor);
+        renderer->setGuiConfig(config);
+        fieldScaleFactor = Consts::defaultFieldScaleValue * config.guiScale;
 
         pendingGuiChange = false;
     }
@@ -721,45 +657,4 @@ void Dashboard::loadConfigFile()
     {
         std::cerr << "WARNING: Failed to parse config file, JSON Parse Error: " << e.what() << std::endl;
     }
-}
-
-GLuint Dashboard::LoadTextureFromFile(const char* filename, int* out_width, int* out_height)
-{
-    // 1. Load the image from disk
-    int image_width  = 0;
-    int image_height = 0;
-    int channels     = 0;
-
-    // We pass 4 to force RGBA channels, which OpenGL expects for simple transparency
-    unsigned char* image_data = stbi_load(filename, &image_width, &image_height, &channels, 4);
-    if (image_data == NULL)
-    {
-        throw std::runtime_error("Failed to load image");
-        return 0; // Failed to load
-    }
-
-    // 2. Create the OpenGL Texture
-    GLuint image_texture;
-    glGenTextures(1, &image_texture);
-    glBindTexture(GL_TEXTURE_2D, image_texture);
-
-    // 3. Setup texture scaling parameters (Linear filtering looks smooth)
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-
-    // Setup wrapping parameters (Clamp to edge prevents artifacts at borders)
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-    // 4. Upload the pixels to the GPU
-    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, image_width, image_height, 0, GL_RGBA, GL_UNSIGNED_BYTE, image_data);
-
-    // 5. Free the CPU memory since the GPU now has the data
-    stbi_image_free(image_data);
-
-    *out_width  = image_width;
-    *out_height = image_height;
-
-    return image_texture;
 }

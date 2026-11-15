@@ -11,6 +11,7 @@ set(WPILIB_INC_DIR "${WPILIB_ROOT}/extracted/include")
 
 find_package(OpenGL REQUIRED)
 find_package(glfw3 REQUIRED)
+find_package(raylib REQUIRED)
 
 set(IMGUI_DIR ${CMAKE_CURRENT_SOURCE_DIR}/vendor/imgui)
 set(IMPLOT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/vendor/implot)
@@ -27,9 +28,11 @@ target_link_libraries(imgui PUBLIC glfw OpenGL::GL ${CMAKE_DL_LIBS})
 add_executable(Dashboard 
     main.cpp 
     src/dashboard.cpp
-    src/primitives.cpp
+    # src/primitives.cpp
     src/networking-server.cpp
     src/recording-manager.cpp
+    src/renderer.cpp
+    vendor/rlImGui/rlImGui.cpp
     ${IMPLOT_DIR}/implot.cpp
     ${IMPLOT_DIR}/implot_items.cpp
 )
@@ -44,6 +47,7 @@ set_target_properties(Dashboard PROPERTIES
 
 target_link_libraries(Dashboard PRIVATE
     imgui
+    raylib
     ntcore
     wpinet
     wpiutil

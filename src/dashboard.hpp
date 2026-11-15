@@ -3,10 +3,7 @@
 #include "src/constants.hpp"
 #include "src/networking-server.hpp"
 #include "src/recording-manager.hpp"
-
-#include <GLFW/glfw3.h>
-
-#include <imgui/imgui.h>
+#include "src/renderer.hpp"
 
 #include <frc/geometry/Pose2d.h>
 #include <networktables/BooleanTopic.h>
@@ -117,12 +114,6 @@ struct DashboardCreateInfo
         bool isSimulation = false;
 };
 
-struct GuiConfig
-{
-    public:
-        float guiScale = 1;
-};
-
 class Dashboard
 {
     public:
@@ -151,19 +142,15 @@ class Dashboard
         void saveConfigFile();
         void loadConfigFile();
 
-        GLuint LoadTextureFromFile(const char* filename, int* out_width, int* out_height);
-
     private:
-        GLFWwindow* window;
-
-        GLuint fieldImg;
-
         int current_item_idx = 0;
 
         std::chrono::milliseconds startTime;
 
+        ImageId fieldImg;
+
     private:
-        double kp{}, ki{}, kd{};
+        float kp{}, ki{}, kd{};
         std::string selectedAuto{};
 
         std::vector<int> customSubs{};
@@ -174,6 +161,7 @@ class Dashboard
 
         std::shared_ptr<NetworkingServer> networkingServer;
         std::shared_ptr<RecordingManager> recordingManager;
+        std::shared_ptr<Renderer> renderer;
 
         PoseHistory poseHistory{};
         RobotData autoData{};
@@ -182,7 +170,6 @@ class Dashboard
         GuiConfig config{};
         bool pendingGuiChange = false;
 
-        ImGuiStyle baseImGuiStyle;
         float fieldScaleFactor = Consts::defaultFieldScaleValue;
 
         bool showHistory                = false;
@@ -194,4 +181,6 @@ class Dashboard
         char fileNameBuffer[128]        = "output.jsonl";
         char recordingSearchBuffer[128] = "";
         char searchBuffer[128]          = "";
+
+        RenderTargetId fieldRenderTarget;
 };
