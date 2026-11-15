@@ -50,7 +50,7 @@ struct RenderTarget
 
 Renderer::Renderer()
 {
-
+    SetTraceLogLevel(LOG_WARNING);
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT | FLAG_FULLSCREEN_MODE | FLAG_BORDERLESS_WINDOWED_MODE);
     InitWindow(0, 0, "Renderer");
     rlImGuiSetup(true);
@@ -65,6 +65,18 @@ Renderer::~Renderer()
         UnloadTexture(img);
     }
     images.clear();
+
+    for (auto& [id, renderTarget] : renderTargets)
+    {
+        UnloadRenderTexture(renderTarget.tex);
+    }
+    renderTargets.clear();
+
+    for (auto& [id, model] : models)
+    {
+        UnloadModel(model);
+    }
+    models.clear();
 }
 
 void Renderer::beginDrawing()
