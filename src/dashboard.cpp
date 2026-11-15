@@ -108,22 +108,22 @@ void Dashboard::drawWindows(const Values& values)
     drawCustomViewerWindow(values);
     drawConfigWindow();
 
-    renderer->beginRenderTarget(fieldRenderTarget);
-    renderer->begin3dMode(fieldRenderTarget);
+    // renderer->beginRenderTarget(fieldRenderTarget);
+    // renderer->begin3dMode(fieldRenderTarget);
 
-    renderer->clearBackground(COL32(255, 255, 255, 255));
-    renderer->drawCube({3.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}, COL32(0, 0, 0, 255));
-    renderer->drawSphere({3.0f, 1.0f, 0.0f}, 1.0f, COL32(0, 0, 0, 255));
-    renderer->drawSphereWires({3.0f, 1.0f, 0.0f}, 1.0f, 16, 16, COL32(255, 0, 0, 255));
+    // renderer->clearBackground(COL32(255, 255, 255, 255));
+    // renderer->drawCube({3.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}, COL32(0, 0, 0, 255));
+    // renderer->drawSphere({3.0f, 1.0f, 0.0f}, 1.0f, COL32(0, 0, 0, 255));
+    // renderer->drawSphereWires({3.0f, 1.0f, 0.0f}, 1.0f, 16, 16, COL32(255, 0, 0, 255));
 
-    renderer->end3dMode();
-    renderer->endRenderTarget();
+    // renderer->end3dMode();
+    // renderer->endRenderTarget();
 
-    renderer->beginWindow("Field");
+    // renderer->beginWindow("Field");
 
-    renderer->drawRenderTarget(fieldRenderTarget);
+    // renderer->drawRenderTarget(fieldRenderTarget);
 
-    renderer->endWindow();
+    // renderer->endWindow();
 }
 
 void Dashboard::drawTelemetryWindow(const Values& values)
