@@ -9,7 +9,7 @@
 ##### Debian and Ubuntu
 
 ``` Bash
-sudo apt install build-essential cmake lib-raylib gcc g++ git
+sudo apt install build-essential cmake libraylib-dev gcc g++ git
 ```
 
 ##### Fedora and Red Hat Enterprise Linux
@@ -35,27 +35,37 @@ Follow this for [wpilib install guide](https://docs.wpilib.org/en/stable/docs/ze
 #### Linux
 
 ``` Bash
+case "$(uname -m)" in
+  x86_64)  ARCH="x86-64" ;;
+  aarch64|arm64) ARCH="arm64" ;;
+  *)       ARCH="unknown" ;;
+esac
 mkdir -p ~/wpilib/2026/extracted/include
-mkdir -p ~/wpilib/2026/extracted/linux/x86-64/shared
+mkdir -p ~/wpilib/2026/extracted/linux/$ARCH/shared
 find ~/wpilib/2026/maven/ -name "*-headers.zip" -exec unzip -n {} -d ~/wpilib/2026/extracted/include \;
-find ~/wpilib/2026/maven/ -name "*linuxx86-64*.zip" -exec unzip -n {} -d ~/wpilib/2026/extracted \;
+find ~/wpilib/2026/maven/ -name "*linux$ARCH*.zip" -exec unzip -n {} -d ~/wpilib/2026/extracted \;
 ```
 
 #### Windows
 
 ``` Powershell
+$Arch = switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) {
+    "X64"   { "x86-64" }
+    "Arm64" { "arm64" }
+    default { "unknown" }
+}
 mkdir "C:\Users\Public\wpilib\2026\extracted\include" -Force
-mkdir "C:\Users\Public\wpilib\2026\extracted\windows\x86-64\shared" -Force
+mkdir "C:\Users\Public\wpilib\2026\extracted\windows\$Arch\shared" -Force
 Get-ChildItem -Path "C:\Users\Public\wpilib\2026\maven" -Filter "*-headers.zip" -Recurse | ForEach-Object { Expand-Archive -LiteralPath $_.FullName -DestinationPath "C:\Users\Public\wpilib\2026\extracted\include" -ErrorAction SilentlyContinue }
-Get-ChildItem -Path "C:\Users\Public\wpilib\2026\maven" -Filter "*windowsx86-64*.zip" -Recurse | ForEach-Object { Expand-Archive -LiteralPath $_.FullName -DestinationPath "C:\Users\Public\wpilib\2026\extracted" -ErrorAction SilentlyContinue }
+Get-ChildItem -Path "C:\Users\Public\wpilib\2026\maven" -Filter "*windows$Arch*.zip" -Recurse | ForEach-Object { Expand-Archive -LiteralPath $_.FullName -DestinationPath "C:\Users\Public\wpilib\2026\extracted" -ErrorAction SilentlyContinue }
 ```
 #### Apple
 
 ``` Bash
 mkdir -p ~/wpilib/2026/extracted/include
-mkdir -p ~/wpilib/2026/extracted/apple/x86-64/shared
+mkdir -p ~/wpilib/2026/extracted/osx/universal/shared
 find ~/wpilib/2026/maven/ -name "*-headers.zip" -exec unzip -n {} -d ~/wpilib/2026/extracted/include \;
-find ~/wpilib/2026/maven/ -name "*applex86-64*.zip" -exec unzip -n {} -d ~/wpilib/2026/extracted \;
+find ~/wpilib/2026/maven/ -name "*osxuniversal*.zip" -exec unzip -n {} -d ~/wpilib/2026/extracted \;
 ```
 
 ### Building

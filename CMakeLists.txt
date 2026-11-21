@@ -23,7 +23,7 @@ elseif(WIN32)
     set(WPILIB_INC_DIR "${WPILIB_ROOT}/extracted/include")
 elseif(APPLE)
     set(WPILIB_ROOT "$ENV{HOME}/wpilib/${WPILIB_YEAR}")
-    set(WPILIB_LIB_DIR "${WPILIB_ROOT}/extracted/osx/${WPILIB_ARCH}/shared")
+    set(WPILIB_LIB_DIR "${WPILIB_ROOT}/extracted/osx/universal/shared")
     set(WPILIB_INC_DIR "${WPILIB_ROOT}/extracted/include")
 endif()
 
