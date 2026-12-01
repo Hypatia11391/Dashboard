@@ -44,7 +44,7 @@ struct CustomPlotInfo
         int subId;
 
     public:
-        void update(std::shared_ptr<NetworkingServer> networkingServer, double time)
+        void update(const std::unique_ptr<NetworkingServer>& networkingServer, double time)
         {
             nt::Value gotData = networkingServer->getCustomSub(subId);
 
@@ -108,16 +108,10 @@ struct RobotData
         }
 };
 
-struct DashboardCreateInfo
-{
-    public:
-        bool isSimulation = false;
-};
-
 class Dashboard
 {
     public:
-        Dashboard(const DashboardCreateInfo& createInfo);
+        Dashboard(const bool isSimulation);
         void run();
 
     private:
@@ -157,11 +151,11 @@ class Dashboard
         std::vector<int> customFieldSubs{};
         std::vector<int> customRecordingSubs{};
 
-        DashboardCreateInfo createInfo;
+        bool isSimulation;
 
-        std::shared_ptr<NetworkingServer> networkingServer;
-        std::shared_ptr<RecordingManager> recordingManager;
-        std::shared_ptr<Renderer> renderer;
+        std::unique_ptr<NetworkingServer> networkingServer;
+        std::unique_ptr<RecordingManager> recordingManager;
+        std::unique_ptr<Renderer> renderer;
 
         PoseHistory poseHistory{};
         RobotData autoData{};

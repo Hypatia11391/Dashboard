@@ -28,6 +28,8 @@ elseif(APPLE)
 endif()
 
 find_package(raylib REQUIRED)
+find_package(OpenGL REQUIRED)
+find_package(glfw3 REQUIRED)
 
 set(IMGUI_DIR ${CMAKE_CURRENT_SOURCE_DIR}/vendor/imgui)
 set(IMPLOT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/vendor/implot)
@@ -70,4 +72,13 @@ target_link_libraries(Dashboard PRIVATE
     wpinet
     wpiutil
     wpimath
+)
+
+# Why were assets not in build?
+add_custom_command(TARGET Dashboard POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_CURRENT_SOURCE_DIR}/assets" "${CMAKE_CURRENT_BINARY_DIR}/assets"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/field26.png" "${CMAKE_CURRENT_BINARY_DIR}/field26.png"
+    COMMENT "Copying runtime assets to ${CMAKE_CURRENT_BINARY_DIR}"
 )
