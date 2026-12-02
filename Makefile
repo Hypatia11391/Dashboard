@@ -3,6 +3,7 @@ CXX := g++ -std=c++20
 NATIVE := $(shell python3 -c "import site; print(site.getsitepackages()[0])")/native
 IMGUI := vendor/imgui
 IMPLOT := vendor/implot
+RLIMGUI := vendor/rlImGui
 STB_IMAGE_DIR := vendor
 
 CXXFLAGS := -O2 \
@@ -14,6 +15,7 @@ CXXFLAGS := -O2 \
     -I$(NATIVE)/wpihal/include \
 	-I$(IMGUI) -I$(IMGUI)/backends \
 	-I$(IMPLOT) \
+	-I$(RLIMGUI) \
 	-I$(STB_IMAGE_DIR) \
 	-I.
 
@@ -22,22 +24,23 @@ LDFLAGS := \
     -L$(NATIVE)/wpinet/lib -Wl,-rpath,$(NATIVE)/wpinet/lib \
     -L$(NATIVE)/wpiutil/lib -Wl,-rpath,$(NATIVE)/wpiutil/lib \
 	-L$(NATIVE)/wpimath/lib -Wl,-rpath,$(NATIVE)/wpimath/lib \
-	-lntcore -lwpinet -lwpiutil
+	-L/usr/local/lib \
+	-lntcore -lwpinet -lwpiutil -lwpimath -lraylib
 
 UNAME_S := $(shell uname -s)
 ifneq ($(findstring Darwin,$(UNAME_S)),)
 	CXXFLAGS += -I/usr/local/include
-	LDFLAGS += -L/usr/local/lib
 	LDFLAGS += -lglfw3 -framework Cocoa -framework OpenGL -framework IOKit -framework CoreVideo -framework QuartzCore
 else
 	LDFLAGS += -Wl,--disable-new-dtags
-	LDFLAGS += -lglfw -lGL -ldl
+	LDFLAGS += -lglfw -lGL -ldl -lm -lpthread -lrt -lX11
 endif
 
-SRCS := main.cpp src/dashboard.cpp src/primitives.cpp src/networking-server.cpp src/recording-manager.cpp
+SRCS := main.cpp src/dashboard.cpp src/networking-server.cpp src/renderer.cpp src/recording-manager.cpp
 SRCS += $(IMGUI)/imgui.cpp $(IMGUI)/imgui_demo.cpp $(IMGUI)/imgui_draw.cpp $(IMGUI)/imgui_tables.cpp $(IMGUI)/imgui_widgets.cpp
 SRCS += $(IMGUI)/backends/imgui_impl_glfw.cpp $(IMGUI)/backends/imgui_impl_opengl3.cpp
 SRCS += $(IMPLOT)/implot.cpp $(IMPLOT)/implot_items.cpp
+SRCS += $(RLIMGUI)/rlImGui.cpp
 
 TARGET := dashboard
 
