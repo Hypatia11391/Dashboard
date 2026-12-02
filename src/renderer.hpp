@@ -169,7 +169,7 @@ struct RenderTarget;
 class Renderer
 {
     public:
-        Renderer();
+        Renderer(bool isWindowed);
         ~Renderer();
 
         void beginDrawing();

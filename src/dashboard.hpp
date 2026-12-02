@@ -112,6 +112,7 @@ struct DashboardCreateInfo
 {
     public:
         bool isSimulation = false;
+        bool isWindowed = false;
 };
 
 class Dashboard

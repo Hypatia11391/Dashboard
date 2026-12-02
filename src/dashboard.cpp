@@ -48,7 +48,7 @@ void Dashboard::init()
 
     recordingManager = std::make_shared<RecordingManager>("output.jsonl");
 
-    renderer = std::make_shared<Renderer>();
+    renderer = std::make_shared<Renderer>(createInfo.isWindowed);
 
     fieldImg = renderer->loadImage("field26.png");
 

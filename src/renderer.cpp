@@ -48,11 +48,26 @@ struct RenderTarget
         }
 };
 
-Renderer::Renderer()
+Renderer::Renderer(bool isWindowed)
 {
     SetTraceLogLevel(LOG_WARNING);
-    SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT | FLAG_FULLSCREEN_MODE | FLAG_BORDERLESS_WINDOWED_MODE);
-    InitWindow(0, 0, "Renderer");
+    
+    auto flags = FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT | FLAG_BORDERLESS_WINDOWED_MODE;
+    if (isWindowed) {
+        //flags |= FLAG_WINDOW_RESIZABLE;
+        SetConfigFlags(flags);
+        
+        InitWindow(10, 10, "Renderer");  // small size to ensure it doesnt become fullscreen
+        int monitor = GetCurrentMonitor();
+        SetWindowSize(static_cast<int>(0.8f*static_cast<float>(GetMonitorWidth(monitor))), static_cast<int>(0.8f*static_cast<float>(GetMonitorHeight(monitor))));  // now GetMonitor*() will return good values after InitWindow() is called, making it 80% of screen size
+    }
+    else {
+        flags |= FLAG_FULLSCREEN_MODE;
+        SetConfigFlags(flags);
+        
+        InitWindow(0, 0, "Renderer");  // 0,0 will make it fullscreen
+    }
+    
     rlImGuiSetup(true);
 
     ImPlot::CreateContext();
