@@ -1,6 +1,7 @@
 #pragma once
 
 #include "src/constants.hpp"
+#include "src/networking-values.hpp"
 
 #include <frc/geometry/Pose2d.h>
 #include <networktables/BooleanTopic.h>
@@ -12,56 +13,10 @@
 #include <networktables/NetworkTableInstance.h>
 #include <networktables/StringArrayTopic.h>
 #include <networktables/StringTopic.h>
-#include <wpi/json.h>
 
 #include <memory>
-#include <shared_mutex>
 #include <string>
 #include <vector>
-
-#include <vendor/json.hpp>
-
-struct Values
-{
-    public:
-        std::vector<double> appliedOutput;
-
-        frc::Pose2d robotPose;
-        std::vector<frc::Pose2d> robotTraj;
-        frc::Pose2d robotVelocity;
-        frc::Pose2d robotTargetVelocity;
-
-        double intakeLiftPos;
-        double intakeLiftTargetPos;
-        double intakeFeedPower;
-
-        double feedPower;
-
-        double kickerPower;
-
-        double shooterLeftRPM;
-        double shooterLeftTargetRPM;
-        double shooterRightRPM;
-        double shooterRightTargetRPM;
-
-        double v;
-
-        std::vector<std::string> autoList;
-
-        bool isAuto;
-
-        std::chrono::milliseconds msTime;
-};
-
-struct SetValues
-{
-    public:
-        std::string_view selectedAuto;
-
-        double kp;
-        double ki;
-        double kd;
-};
 
 struct NetworkingServerCreateInfo
 {
@@ -97,11 +52,12 @@ class NetworkingServer
 
         nt::NetworkTableInstance inst;
         std::shared_ptr<nt::NetworkTable> table;
+        std::shared_ptr<nt::NetworkTable> fieldTable;
+
         nt::MultiSubscriber tableSub;
 
         nt::DoubleArraySubscriber appliedOutputSub;
 
-        std::shared_ptr<nt::NetworkTable> fieldTable;
         nt::DoubleArraySubscriber robotPoseSub;
         nt::DoubleArraySubscriber robotTrajSub;
         nt::DoubleArraySubscriber robotVelocitySub;

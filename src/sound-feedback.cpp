@@ -1,7 +1,12 @@
 #include <iostream>
+#include <cmath>
 
 #include "src/sound-feedback.hpp"
 #include "src/constants.hpp"
+
+#ifdef PI
+#undef PI
+#endif
 
 
 int SoundFeedback::sinCallback(
