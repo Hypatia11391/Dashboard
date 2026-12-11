@@ -4,7 +4,8 @@ NATIVE := $(shell python3 -c "import site; print(site.getsitepackages()[0])")/na
 IMGUI := vendor/imgui
 IMPLOT := vendor/implot
 RLIMGUI := vendor/rlImGui
-STB_IMAGE_DIR := vendor
+VENDOR_RAYLIB := vendor/raylib
+RAYLIB_DEP :=
 
 CXXFLAGS := -O2 \
     -I$(NATIVE)/ntcore/include \
@@ -16,7 +17,7 @@ CXXFLAGS := -O2 \
 	-I$(IMGUI) -I$(IMGUI)/backends \
 	-I$(IMPLOT) \
 	-I$(RLIMGUI) \
-	-I$(STB_IMAGE_DIR) \
+	-Ivendor \
 	-I.
 
 LDFLAGS := \
@@ -24,16 +25,16 @@ LDFLAGS := \
     -L$(NATIVE)/wpinet/lib -Wl,-rpath,$(NATIVE)/wpinet/lib \
     -L$(NATIVE)/wpiutil/lib -Wl,-rpath,$(NATIVE)/wpiutil/lib \
 	-L$(NATIVE)/wpimath/lib -Wl,-rpath,$(NATIVE)/wpimath/lib \
-	-L/usr/local/lib \
-	-lntcore -lwpinet -lwpiutil -lwpimath -lraylib
+	-lntcore -lwpinet -lwpiutil -lwpimath
 
 UNAME_S := $(shell uname -s)
-ifneq ($(findstring Darwin,$(UNAME_S)),)
-	CXXFLAGS += -I/usr/local/include
+ifneq ($(findstring Darwin,$(UNAME_S)),)  # MacOS
+	CXXFLAGS += -I/usr/local/include -I$(VENDOR_RAYLIB)/src  # Using vendor raylib for macos and global system raylib for linux
+	RAYLIB_DEP += $(VENDOR_RAYLIB)/src/libraylib.a
 	LDFLAGS += -lglfw3 -framework Cocoa -framework OpenGL -framework IOKit -framework CoreVideo -framework QuartzCore
 else
 	LDFLAGS += -Wl,--disable-new-dtags
-	LDFLAGS += -lglfw -lGL -ldl -lm -lpthread -lrt -lX11
+	LDFLAGS += -L/usr/local/lib -lglfw -lGL -ldl -lm -lpthread -lrt -lX11 -lraylib
 endif
 
 SRCS := main.cpp src/dashboard.cpp src/networking-server.cpp src/renderer.cpp src/recording-manager.cpp
@@ -55,7 +56,10 @@ all: $(TARGET)
 %.o: %.cpp
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
-$(TARGET): $(OBJS)
+$(RAYLIB_DEP):
+	make -C $(VENDOR_RAYLIB)/src
+
+$(TARGET): $(OBJS) $(RAYLIB_DEP)
 	$(CXX) -o $@ $^ $(LDFLAGS)
 
 clean:
