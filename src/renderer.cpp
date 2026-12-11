@@ -68,6 +68,18 @@ Renderer::Renderer(bool isWindowed)
         InitWindow(0, 0, "Renderer");  // 0,0 will make it fullscreen
     }
     
+    // Pick the default font explicitly. rlImGui's own AddFontDefault() call trips an ImGui >= 1.92.6
+    // sanity check (the bitmap/vector heuristic depends on style.FontSizeBase, which changes on frame 1).
+    // The vector font also scales cleanly with the GUI scale setting.
+    rlImGuiSetLoadFontsCallback([]()
+                                {
+                                    // Explicit size is required: rlImGui merges FontAwesome into this font afterwards,
+                                    // and ImGui refuses to merge into a font with an implicit reference size.
+                                    ImFontConfig cfg;
+                                    cfg.SizePixels = 13.0f;
+                                    ImGui::GetIO().Fonts->AddFontDefaultVector(&cfg);
+                                });
+
     rlImGuiSetup(true);
 
     ImPlot::CreateContext();

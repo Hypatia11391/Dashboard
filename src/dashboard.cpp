@@ -52,7 +52,7 @@ void Dashboard::init()
 
     fieldImg = renderer->loadImage("field26.png");
 
-    std::chrono::duration<double, std::milli> currentTime(nt::Now());
+    std::chrono::duration<double, std::micro> currentTime(nt::Now());
 
     startTime = std::chrono::duration_cast<std::chrono::milliseconds>(currentTime);
 

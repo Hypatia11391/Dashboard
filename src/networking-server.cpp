@@ -97,7 +97,7 @@ Values NetworkingServer::getValues() const
     values.autoList = std::move(autoListSub.Get());
     values.isAuto   = isAutoSub.Get();
 
-    std::chrono::duration<double, std::milli> double_ms(nt::Now());
+    std::chrono::duration<double, std::micro> double_ms(nt::Now());
 
     values.msTime = std::chrono::duration_cast<std::chrono::milliseconds>(double_ms);
 
