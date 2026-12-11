@@ -54,12 +54,18 @@ Renderer::Renderer(bool isWindowed)
     
     auto flags = FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT | FLAG_BORDERLESS_WINDOWED_MODE;
     if (isWindowed) {
-        //flags |= FLAG_WINDOW_RESIZABLE;
+        flags |= FLAG_WINDOW_RESIZABLE;
         SetConfigFlags(flags);
         
         InitWindow(10, 10, "Renderer");  // small size to ensure it doesnt become fullscreen
         int monitor = GetCurrentMonitor();
-        SetWindowSize(static_cast<int>(0.8f*static_cast<float>(GetMonitorWidth(monitor))), static_cast<int>(0.8f*static_cast<float>(GetMonitorHeight(monitor))));  // now GetMonitor*() will return good values after InitWindow() is called, making it 80% of screen size
+        // now GetMonitor*() will return good values after InitWindow() is called, making it 80% of screen size
+        int monitorWidth = GetMonitorWidth(monitor);
+        int monitorHeight = GetMonitorHeight(monitor);
+        int screenWidth = static_cast<int>(0.8f*static_cast<float>(monitorWidth));
+        int screenHeight = static_cast<int>(0.8f*static_cast<float>(monitorHeight));
+        SetWindowSize(screenWidth, screenHeight);
+        SetWindowPosition((monitorHeight - screenHeight) / 2, (monitorWidth - screenWidth) / 2); // needed for macOS because otherwise raylib gets confused and positions the window in the right-bottom corner of the screen
     }
     else {
         flags |= FLAG_FULLSCREEN_MODE;
