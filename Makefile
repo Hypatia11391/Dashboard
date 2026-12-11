@@ -1,49 +1,50 @@
-CXX := g++
+CXX := g++ -std=c++20
 
-PYTHON_SITE := $(shell python3 -c "import site; print(site.getsitepackages()[0])")
-NATIVE := $(PYTHON_SITE)/native
-WPI := $(NATIVE)/ntcore
+NATIVE := $(shell python3 -c "import site; print(site.getsitepackages()[0])")/native
+IMGUI := vendor/imgui
+IMPLOT := vendor/implot
+RLIMGUI := vendor/rlImGui
+STB_IMAGE_DIR := vendor
 
-CXXFLAGS := -std=c++20 -O2 \
+CXXFLAGS := -O2 \
     -I$(NATIVE)/ntcore/include \
     -I$(NATIVE)/wpiutil/include \
     -I$(NATIVE)/wpinet/include \
     -I$(NATIVE)/wpimath/include \
     -I$(NATIVE)/wpilib/include \
-    -I$(NATIVE)/wpihal/include
+    -I$(NATIVE)/wpihal/include \
+	-I$(IMGUI) -I$(IMGUI)/backends \
+	-I$(IMPLOT) \
+	-I$(RLIMGUI) \
+	-I$(STB_IMAGE_DIR) \
+	-I.
 
 LDFLAGS := \
-    -L$(NATIVE)/ntcore/lib \
-    -L$(NATIVE)/wpinet/lib \
-    -L$(NATIVE)/wpiutil/lib \
-	-L$(NATIVE)/wpimath/lib \
-    -Wl,-rpath,$(NATIVE)/ntcore/lib \
-    -Wl,-rpath,$(NATIVE)/wpinet/lib \
-    -Wl,-rpath,$(NATIVE)/wpiutil/lib \
-	-Wl,-rpath,$(NATIVE)/wpimath/lib
+    -L$(NATIVE)/ntcore/lib -Wl,-rpath,$(NATIVE)/ntcore/lib \
+    -L$(NATIVE)/wpinet/lib -Wl,-rpath,$(NATIVE)/wpinet/lib \
+    -L$(NATIVE)/wpiutil/lib -Wl,-rpath,$(NATIVE)/wpiutil/lib \
+	-L$(NATIVE)/wpimath/lib -Wl,-rpath,$(NATIVE)/wpimath/lib \
+	-L/usr/local/lib \
+	-lntcore -lwpinet -lwpiutil -lwpimath -lraylib
 
-LDLIBS := -lntcore -lwpinet -lwpiutil -lwpimath
 UNAME_S := $(shell uname -s)
 ifneq ($(findstring Darwin,$(UNAME_S)),)
 	CXXFLAGS += -I/usr/local/include
-	LDFLAGS += -L/usr/local/lib
-	LDLIBS += -lglfw3 -framework Cocoa -framework OpenGL -framework IOKit -framework CoreVideo -framework QuartzCore
+	LDFLAGS += -lglfw3 -framework Cocoa -framework OpenGL -framework IOKit -framework CoreVideo -framework QuartzCore
 else
 	LDFLAGS += -Wl,--disable-new-dtags
-	LDLIBS += -lglfw -lGL -ldl
+	LDFLAGS += -lglfw -lGL -ldl -lm -lpthread -lrt -lX11
 endif
 
-SRCS := main.cpp src/dashboard.cpp src/primitives.cpp src/networking-server.cpp src/recording-manager.cpp
-SRCS += imgui/imgui.cpp imgui/imgui_demo.cpp imgui/imgui_draw.cpp imgui/imgui_tables.cpp imgui/imgui_widgets.cpp
-SRCS += imgui/backends/imgui_impl_glfw.cpp imgui/backends/imgui_impl_opengl3.cpp
-SRCS += vendor/implot/implot.cpp vendor/implot/implot_items.cpp
+SRCS := main.cpp src/dashboard.cpp src/networking-server.cpp src/renderer.cpp src/recording-manager.cpp
+SRCS += $(IMGUI)/imgui.cpp $(IMGUI)/imgui_demo.cpp $(IMGUI)/imgui_draw.cpp $(IMGUI)/imgui_tables.cpp $(IMGUI)/imgui_widgets.cpp
+SRCS += $(IMGUI)/backends/imgui_impl_glfw.cpp $(IMGUI)/backends/imgui_impl_opengl3.cpp
+SRCS += $(IMPLOT)/implot.cpp $(IMPLOT)/implot_items.cpp
+SRCS += $(RLIMGUI)/rlImGui.cpp
 
 TARGET := dashboard
 
 OBJS = $(SRCS:.cpp=.o)
-
-INCFLAGS = -Iimgui -Iimgui/backends -Ivendor/implot -Ivendor -I.
-DEPS = vendor/stb_image.h
 
 .PHONY: all clean
 
@@ -52,10 +53,10 @@ all: $(TARGET)
 
 # Build rules
 %.o: %.cpp
-	$(CXX) $(CXXFLAGS) $(INCFLAGS) -c -o $@ $<
+	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
 $(TARGET): $(OBJS)
-	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDFLAGS) $(LDLIBS)
+	$(CXX) -o $@ $^ $(LDFLAGS)
 
 clean:
 	rm -f $(TARGET) $(OBJS)

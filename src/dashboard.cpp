@@ -1,5 +1,7 @@
 #include <algorithm>
 #include <chrono>
+#include <cstddef>
+#include <cstdio>
 
 #include "networktables/Topic.h"
 #include "src/networking-server.hpp"
@@ -26,7 +28,7 @@
 #include "src/dashboard.hpp"
 #include "src/renderer.hpp"
 
-Dashboard::Dashboard(const bool isSimulation) : isSimulation(isSimulation)
+Dashboard::Dashboard(const DashboardCreateInfo& createInfo) : createInfo(createInfo)
 {
 }
 
@@ -40,13 +42,13 @@ void Dashboard::run()
 void Dashboard::init()
 {
     NetworkingServerCreateInfo networkServerInfo{};
-    networkServerInfo.isSimulation = isSimulation;
+    networkServerInfo.isSimulation = createInfo.isSimulation;
 
-    networkingServer = std::make_unique<NetworkingServer>(networkServerInfo);
+    networkingServer = std::make_shared<NetworkingServer>(networkServerInfo);
 
-    recordingManager = std::make_unique<RecordingManager>("output.jsonl");
+    recordingManager = std::make_shared<RecordingManager>("output.jsonl");
 
-    renderer = std::make_unique<Renderer>();
+    renderer = std::make_shared<Renderer>(createInfo.isWindowed);
 
     fieldImg = renderer->loadImage("field26.png");
 

@@ -28,20 +28,13 @@ elseif(APPLE)
 endif()
 
 find_package(raylib REQUIRED)
-find_package(OpenGL REQUIRED)
-find_package(glfw3 REQUIRED)
 
 set(IMGUI_DIR ${CMAKE_CURRENT_SOURCE_DIR}/vendor/imgui)
 set(IMPLOT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/vendor/implot)
-file(GLOB IMGUI_SOURCES 
-    "${IMGUI_DIR}/*.cpp"
-    "${IMGUI_DIR}/backends/imgui_impl_glfw.cpp"
-    "${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp"
-)
+file(GLOB IMGUI_SOURCES "${IMGUI_DIR}/*.cpp")
 
 add_library(imgui STATIC ${IMGUI_SOURCES})
-target_include_directories(imgui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends ${IMPLOT_DIR})
-target_link_libraries(imgui PUBLIC glfw OpenGL::GL ${CMAKE_DL_LIBS})
+target_include_directories(imgui PUBLIC ${IMGUI_DIR} ${IMPLOT_DIR})
 
 add_executable(
     Dashboard 
@@ -72,13 +65,4 @@ target_link_libraries(Dashboard PRIVATE
     wpinet
     wpiutil
     wpimath
-)
-
-# Why were assets not in build?
-add_custom_command(TARGET Dashboard POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${CMAKE_CURRENT_SOURCE_DIR}/assets" "${CMAKE_CURRENT_BINARY_DIR}/assets"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${CMAKE_CURRENT_SOURCE_DIR}/field26.png" "${CMAKE_CURRENT_BINARY_DIR}/field26.png"
-    COMMENT "Copying runtime assets to ${CMAKE_CURRENT_BINARY_DIR}"
 )
