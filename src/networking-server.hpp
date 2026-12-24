@@ -3,11 +3,14 @@
 #include "src/constants.hpp"
 #include "src/networking-values.hpp"
 
+#include <cstddef>
 #include <frc/geometry/Pose2d.h>
 #include <networktables/BooleanTopic.h>
 #include <networktables/DoubleArrayTopic.h>
 #include <networktables/DoubleTopic.h>
 #include <networktables/GenericEntry.h>
+#include <networktables/IntegerArrayTopic.h>
+#include <networktables/IntegerTopic.h>
 #include <networktables/MultiSubscriber.h>
 #include <networktables/NetworkTable.h>
 #include <networktables/NetworkTableInstance.h>
@@ -42,6 +45,9 @@ class NetworkingServer
         std::vector<frc::Pose2d> getRobotTraj() const;
         frc::Pose2d getRobotTargetVelocity() const;
 
+        MotorControlConsts selectMotor(std::string motorName, int& curVerNum);
+        void setMotorControlConsts(const MotorControlConsts& motorConsts, int verNum);
+
         const std::shared_ptr<nt::NetworkTable> getTable() const { return table; }
         const std::shared_ptr<nt::NetworkTable> getFieldTable() const { return fieldTable; }
         const bool isConnected() const { return inst.IsConnected(); }
@@ -63,19 +69,6 @@ class NetworkingServer
         nt::DoubleArraySubscriber robotVelocitySub;
         nt::DoubleArraySubscriber robotTargetVelocitySub;
 
-        nt::DoubleSubscriber intakeLiftPosSub;
-        nt::DoubleSubscriber intakeLiftTargetPosSub;
-        nt::DoubleSubscriber intakeFeedPowerSub;
-
-        nt::DoubleSubscriber feedPowerSub;
-
-        nt::DoubleSubscriber kickerPowerSub;
-
-        nt::DoubleSubscriber shooterLeftRPMSub;
-        nt::DoubleSubscriber shooterLeftTargetRPMSub;
-        nt::DoubleSubscriber shooterRightRPMSub;
-        nt::DoubleSubscriber shooterRightTargetRPMSub;
-
         nt::DoubleSubscriber vSub;
 
         nt::StringArraySubscriber autoListSub;
@@ -88,4 +81,17 @@ class NetworkingServer
         nt::BooleanSubscriber isAutoSub;
 
         std::vector<nt::GenericSubscriber> customSubs;
+
+        std::shared_ptr<nt::NetworkTable> tunableMotorTable;
+
+        bool hasSelectedMotor = false;
+        std::shared_ptr<nt::NetworkTable> selectedMotorTable;
+        nt::DoubleArraySubscriber motorConstsSub;
+        nt::DoubleArrayPublisher motorConstsPub;
+        nt::IntegerSubscriber dashboardVerNumSub;
+        nt::IntegerPublisher dashboardVerNumPub;
+        nt::IntegerArraySubscriber supportedModesSub;
+        nt::DoubleSubscriber motorPositionSub;
+        nt::DoubleSubscriber motorVelocitySub;
+        nt::DoubleSubscriber motorAppliedOutputSub;
 };

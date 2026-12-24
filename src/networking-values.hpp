@@ -6,6 +6,12 @@
 
 #include <frc/geometry/Pose2d.h>
 
+struct MotorControlConsts
+{
+    public:
+        float kP{}, kI{}, kD{}, kS{}, kV{}, kA{}, kG{};
+};
+
 struct Values
 {
     public:
@@ -16,19 +22,6 @@ struct Values
         frc::Pose2d robotVelocity;
         frc::Pose2d robotTargetVelocity;
 
-        double intakeLiftPos;
-        double intakeLiftTargetPos;
-        double intakeFeedPower;
-
-        double feedPower;
-
-        double kickerPower;
-
-        double shooterLeftRPM;
-        double shooterLeftTargetRPM;
-        double shooterRightRPM;
-        double shooterRightTargetRPM;
-
         double v;
 
         std::vector<std::string> autoList;
@@ -36,6 +29,13 @@ struct Values
         bool isAuto;
 
         std::chrono::milliseconds msTime;
+
+        std::vector<std::string> tunableMotors;
+
+        bool hasSelectedMotor;
+        double selectedMotorPosition;
+        double selectedMotorVelocity;
+        double selectedMotorAppliedOutput;
 };
 
 struct SetValues

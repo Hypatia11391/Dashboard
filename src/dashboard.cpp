@@ -69,9 +69,9 @@ void Dashboard::mainLoop()
 
         SetValues setValues{};
         setValues.selectedAuto = selectedAuto;
-        setValues.kp           = kp;
-        setValues.ki           = ki;
-        setValues.kd           = kd;
+        // setValues.kp           = kp;
+        // setValues.ki           = ki;
+        // setValues.kd           = kd;
 
         networkingServer->setPubs(setValues);
 
@@ -102,11 +102,11 @@ void Dashboard::drawWindows(const Values& values)
     drawTelemetryWindow(values);
     drawAutosWindow(values);
     drawMiscWindow(values);
-    drawMechanismsWindow(values);
     drawPlotsWindow(values);
     drawRecordingWindow(values);
     drawCustomViewerWindow(values);
     drawConfigWindow();
+    drawMotorControlTuning(values);
 
     // renderer->beginRenderTarget(fieldRenderTarget);
     // renderer->begin3dMode(fieldRenderTarget);
@@ -265,16 +265,16 @@ void Dashboard::drawAutosWindow(const Values& values)
 {
     renderer->beginWindow("Autos");
 
-    if (current_item_idx >= static_cast<int>(values.autoList.size()))
+    if (currentAutoIdx >= static_cast<int>(values.autoList.size()))
     {
-        current_item_idx = 0;
+        currentAutoIdx = 0;
     }
 
     std::string combo_preview_value;
 
     if (values.autoList.size())
     {
-        combo_preview_value = values.autoList[current_item_idx];
+        combo_preview_value = values.autoList[currentAutoIdx];
     }
     else
     {
@@ -285,11 +285,11 @@ void Dashboard::drawAutosWindow(const Values& values)
     {
         for (int n = 0; n < values.autoList.size(); n++)
         {
-            const bool is_selected = (current_item_idx == n);
+            const bool is_selected = (currentAutoIdx == n);
 
             if (renderer->drawSelectable(values.autoList[n].c_str(), is_selected))
             {
-                current_item_idx = n;
+                currentAutoIdx = n;
             }
 
             if (is_selected)
@@ -329,44 +329,9 @@ void Dashboard::drawMiscWindow(const Values& values)
 
     renderer->endDisabled();
 
-    renderer->drawSeparator();
-
-    renderer->drawInputF("KP", &kp, 0.001f, 1.0f, "%.4f");
-    renderer->drawInputF("KI", &ki, 0.001f, 1.0f, "%.4f");
-    renderer->drawInputF("KD", &kd, 0.001f, 1.0f, "%.4f");
-
-    renderer->drawSeparator();
-
     renderer->drawText("NetworkTables Status: %s", networkingServer->isConnected() ? "Connected" : "Disconnected");
 
     renderer->popStyleColor();
-
-    renderer->endWindow();
-}
-
-void Dashboard::drawMechanismsWindow(const Values& values)
-{
-    renderer->beginWindow("Mechanisms State");
-
-    renderer->drawText("Intake Lift Pos:          %.3f", values.intakeLiftPos);
-    renderer->drawText("Intake Lift Target Pos:   %.3f", values.intakeLiftTargetPos);
-
-    renderer->drawSeparator();
-
-    renderer->drawText("Intake Feed Power:        %.3f", values.intakeFeedPower);
-
-    renderer->drawSeparator();
-
-    renderer->drawText("Feed Power:               %.3f", values.feedPower);
-
-    renderer->drawSeparator();
-
-    renderer->drawText("Kicker Power:             %.3f", values.kickerPower);
-
-    renderer->drawText("Shooter Left RPM:         %.3f", values.shooterLeftRPM);
-    renderer->drawText("Shooter Left Target RPM:  %.3f", values.shooterLeftTargetRPM);
-    renderer->drawText("Shooter Right RPM:        %.3f", values.shooterRightRPM);
-    renderer->drawText("Shooter Right Target RPM: %.3f", values.shooterRightTargetRPM);
 
     renderer->endWindow();
 }
@@ -606,6 +571,80 @@ void Dashboard::drawConfigWindow()
     }
 
     renderer->endWindow();
+}
+
+void Dashboard::drawMotorControlTuning(const Values& values)
+{
+
+    renderer->beginWindow("Motor Control Tuning");
+
+    if (currentMotorIdx >= static_cast<int>(values.tunableMotors.size()))
+    {
+        currentMotorIdx = 0;
+    }
+
+    std::string comboPreviewValue;
+
+    if (values.tunableMotors.size() && currentMotorIdx >= 0)
+    {
+        comboPreviewValue = values.tunableMotors[currentMotorIdx];
+    }
+    else
+    {
+        comboPreviewValue = "";
+    }
+
+    if (renderer->beginDropDown("Motor", comboPreviewValue.c_str()))
+    {
+        for (int n = 0; n < values.tunableMotors.size(); n++)
+        {
+            bool isSelected = (currentMotorIdx == n);
+
+            if (renderer->drawSelectable(values.tunableMotors[n].c_str(), isSelected))
+            {
+                motorConsts     = networkingServer->selectMotor(values.tunableMotors[n], dashboardMotorConstsVerNum);
+                currentMotorIdx = n;
+            }
+
+            isSelected = (currentMotorIdx == n);
+
+            if (isSelected)
+            {
+                renderer->setItemDefaultFocus();
+                selectedMotor = values.tunableMotors[n];
+            }
+        }
+        renderer->endDropDown();
+    }
+
+    if (selectedMotor == "" || !values.hasSelectedMotor)
+    {
+        renderer->endWindow();
+        return;
+    }
+
+    bool changed = false;
+
+    changed |= renderer->drawInputF("kP", &motorConsts.kP, 0.001f, 1.0f, "%.4f");
+    changed |= renderer->drawInputF("kI", &motorConsts.kI, 0.001f, 1.0f, "%.4f");
+    changed |= renderer->drawInputF("kD", &motorConsts.kD, 0.001f, 1.0f, "%.4f");
+    changed |= renderer->drawInputF("kS", &motorConsts.kS, 0.001f, 1.0f, "%.4f");
+    changed |= renderer->drawInputF("kV", &motorConsts.kV, 0.001f, 1.0f, "%.4f");
+    changed |= renderer->drawInputF("kA", &motorConsts.kA, 0.001f, 1.0f, "%.4f");
+    changed |= renderer->drawInputF("kG", &motorConsts.kG, 0.001f, 1.0f, "%.4f");
+
+    renderer->drawSeparator();
+
+    renderer->drawText("Motor Position       = %.4f", values.selectedMotorPosition);
+    renderer->drawText("Motor Velocity       = %.4f", values.selectedMotorVelocity);
+    renderer->drawText("Motor Applied Output = %.4f", values.selectedMotorAppliedOutput);
+
+    renderer->endWindow();
+
+    if (changed)
+    {
+        networkingServer->setMotorControlConsts(motorConsts, ++dashboardMotorConstsVerNum);
+    }
 }
 
 void Dashboard::cleanUp()

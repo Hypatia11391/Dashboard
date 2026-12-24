@@ -2,6 +2,7 @@
 
 #include "src/constants.hpp"
 #include "src/networking-server.hpp"
+#include "src/networking-values.hpp"
 #include "src/recording-manager.hpp"
 #include "src/renderer.hpp"
 
@@ -112,7 +113,7 @@ struct DashboardCreateInfo
 {
     public:
         bool isSimulation = false;
-        bool isWindowed = false;
+        bool isWindowed   = false;
 };
 
 class Dashboard
@@ -132,10 +133,10 @@ class Dashboard
         void drawTelemetryWindow(const Values& values);
         void drawAutosWindow(const Values& values);
         void drawMiscWindow(const Values& values);
-        void drawMechanismsWindow(const Values& values);
         void drawPlotsWindow(const Values& values);
         void drawRecordingWindow(const Values& values);
         void drawCustomViewerWindow(const Values& values);
+        void drawMotorControlTuning(const Values& values);
 
         void drawConfigWindow();
 
@@ -144,14 +145,13 @@ class Dashboard
         void loadConfigFile();
 
     private:
-        int current_item_idx = 0;
+        int currentAutoIdx = 0;
 
         std::chrono::milliseconds startTime;
 
         ImageId fieldImg;
 
     private:
-        float kp{}, ki{}, kd{};
         std::string selectedAuto{};
 
         std::vector<int> customSubs{};
@@ -184,4 +184,10 @@ class Dashboard
         char searchBuffer[128]          = "";
 
         RenderTargetId fieldRenderTarget;
+
+        int currentMotorIdx       = -1;
+        std::string selectedMotor = "";
+
+        int dashboardMotorConstsVerNum;
+        MotorControlConsts motorConsts{};
 };

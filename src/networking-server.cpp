@@ -1,6 +1,7 @@
 #include "src/networking-server.hpp"
 #include "networktables/NetworkTableValue.h"
 #include "src/constants.hpp"
+#include "src/networking-values.hpp"
 
 #include <frc/geometry/Pose2d.h>
 #include <networktables/BooleanTopic.h>
@@ -13,6 +14,7 @@
 #include <networktables/StringArrayTopic.h>
 #include <networktables/StringTopic.h>
 
+#include <iostream>
 #include <string>
 #include <vector>
 
@@ -44,18 +46,6 @@ NetworkingServer::NetworkingServer(const NetworkingServerCreateInfo& createInfo)
     robotTargetVelocitySub = fieldTable->GetDoubleArrayTopic("target-velocity").Subscribe({}, createInfo.options);
     robotTrajSub           = fieldTable->GetDoubleArrayTopic("trajectory").Subscribe({}, createInfo.options);
 
-    intakeLiftPosSub       = table->GetDoubleTopic("intake-lift-pos").Subscribe({}, createInfo.options);
-    intakeLiftTargetPosSub = table->GetDoubleTopic("intake-lift-target-pos").Subscribe({}, createInfo.options);
-    intakeFeedPowerSub     = table->GetDoubleTopic("intake-feed-power").Subscribe({}, createInfo.options);
-
-    feedPowerSub   = table->GetDoubleTopic("feed-power").Subscribe({}, createInfo.options);
-    kickerPowerSub = table->GetDoubleTopic("kicker-power").Subscribe({}, createInfo.options);
-
-    shooterLeftRPMSub        = table->GetDoubleTopic("shooter-left-rpm").Subscribe({}, createInfo.options);
-    shooterLeftTargetRPMSub  = table->GetDoubleTopic("shooter-left-target-rpm").Subscribe({}, createInfo.options);
-    shooterRightRPMSub       = table->GetDoubleTopic("shooter-right-rpm").Subscribe({}, createInfo.options);
-    shooterRightTargetRPMSub = table->GetDoubleTopic("shooter-right-target-rpm").Subscribe({}, createInfo.options);
-
     vSub = table->GetDoubleTopic("v").Subscribe({}, createInfo.options);
 
     autoPub     = table->GetStringTopic("selected-auto").Publish(createInfo.options);
@@ -66,6 +56,8 @@ NetworkingServer::NetworkingServer(const NetworkingServerCreateInfo& createInfo)
     kpPub = table->GetDoubleTopic("pid-kp").Publish(createInfo.options);
     kiPub = table->GetDoubleTopic("pid-ki").Publish(createInfo.options);
     kdPub = table->GetDoubleTopic("pid-kd").Publish(createInfo.options);
+
+    tunableMotorTable = table->GetSubTable("motors");
 }
 
 Values NetworkingServer::getValues() const
@@ -79,19 +71,6 @@ Values NetworkingServer::getValues() const
     values.robotVelocity       = getRobotVelocity();
     values.robotTargetVelocity = getRobotTargetVelocity();
 
-    values.intakeLiftPos       = intakeLiftPosSub.Get();
-    values.intakeLiftTargetPos = intakeLiftTargetPosSub.Get();
-    values.intakeFeedPower     = intakeFeedPowerSub.Get();
-
-    values.feedPower = feedPowerSub.Get();
-
-    values.kickerPower = kickerPowerSub.Get();
-
-    values.shooterLeftRPM        = shooterLeftRPMSub.Get();
-    values.shooterLeftTargetRPM  = shooterLeftTargetRPMSub.Get();
-    values.shooterRightRPM       = shooterRightRPMSub.Get();
-    values.shooterRightTargetRPM = shooterRightTargetRPMSub.Get();
-
     values.v = vSub.Get();
 
     values.autoList = std::move(autoListSub.Get());
@@ -100,6 +79,17 @@ Values NetworkingServer::getValues() const
     std::chrono::duration<double, std::milli> double_ms(nt::Now());
 
     values.msTime = std::chrono::duration_cast<std::chrono::milliseconds>(double_ms);
+
+    values.tunableMotors = tunableMotorTable->GetSubTables();
+
+    values.hasSelectedMotor = hasSelectedMotor;
+
+    if (hasSelectedMotor)
+    {
+        values.selectedMotorPosition      = motorPositionSub.Get();
+        values.selectedMotorVelocity      = motorVelocitySub.Get();
+        values.selectedMotorAppliedOutput = motorAppliedOutputSub.Get();
+    }
 
     return values;
 }
@@ -216,4 +206,62 @@ frc::Pose2d NetworkingServer::getRobotTargetVelocity() const
     {
         return {};
     }
+}
+
+MotorControlConsts NetworkingServer::selectMotor(std::string motorName, int& curVerNum)
+{
+    selectedMotorTable = tunableMotorTable->GetSubTable(motorName);
+
+    motorConstsSub        = selectedMotorTable->GetDoubleArrayTopic("consts").Subscribe({});
+    motorConstsPub        = selectedMotorTable->GetDoubleArrayTopic("consts").Publish({});
+    dashboardVerNumSub    = selectedMotorTable->GetIntegerTopic("dashboard-ver-num").Subscribe(0);
+    dashboardVerNumPub    = selectedMotorTable->GetIntegerTopic("dashboard-ver-num").Publish();
+    supportedModesSub     = selectedMotorTable->GetIntegerArrayTopic("supported-control-modes").Subscribe({});
+    motorPositionSub      = selectedMotorTable->GetDoubleTopic("position").Subscribe(0);
+    motorVelocitySub      = selectedMotorTable->GetDoubleTopic("velocity").Subscribe(0);
+    motorAppliedOutputSub = selectedMotorTable->GetDoubleTopic("applied-output").Subscribe(0);
+
+    curVerNum = dashboardVerNumSub.Get();
+
+    hasSelectedMotor = true;
+
+    std::vector<double> motorConstsData = motorConstsSub.Get();
+
+    if (motorConstsData.size() == 7)
+    {
+        MotorControlConsts motorConsts;
+        motorConsts.kP = motorConstsData[0];
+        motorConsts.kI = motorConstsData[1];
+        motorConsts.kD = motorConstsData[2];
+        motorConsts.kS = motorConstsData[3];
+        motorConsts.kV = motorConstsData[4];
+        motorConsts.kA = motorConstsData[5];
+        motorConsts.kG = motorConstsData[6];
+
+        return motorConsts;
+    }
+
+    return MotorControlConsts{};
+}
+
+void NetworkingServer::setMotorControlConsts(const MotorControlConsts& motorConsts, int verNum)
+{
+    if (!hasSelectedMotor)
+    {
+        std::cerr << "Attempted to set motor control consts without select motor failed\n";
+        return;
+    }
+
+    std::vector<double> motorConstsData = {
+        motorConsts.kP,
+        motorConsts.kI,
+        motorConsts.kD,
+        motorConsts.kS,
+        motorConsts.kV,
+        motorConsts.kA,
+        motorConsts.kG,
+    };
+
+    motorConstsPub.Set(motorConstsData);
+    dashboardVerNumPub.Set(verNum);
 }
